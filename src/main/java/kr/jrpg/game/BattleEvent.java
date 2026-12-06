@@ -55,6 +55,13 @@ public sealed interface BattleEvent {
         }
     }
 
+    /** 교체: 출전 중이던 out 이 빠지고 대기하던 in 이 그 자리에 들어옴 */
+    record Swap(Unit out, Unit in) implements BattleEvent {
+        public String describe() {
+            return Josa.iGa(in.getName()) + " " + out.getName() + " 대신 출전했다";
+        }
+    }
+
     record Skip(Unit actor, String reason) implements BattleEvent {
         public String describe() {
             return Josa.eunNeun(actor.getName()) + " 행동하지 못했다 (" + reason + ")";

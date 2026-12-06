@@ -8,6 +8,7 @@ import kr.jrpg.item.Item;
 import kr.jrpg.item.ItemCategory;
 import kr.jrpg.item.ItemPool;
 import kr.jrpg.skill.AttackSkill;
+import kr.jrpg.skill.SwapSkill;
 import kr.jrpg.type.Element;
 import kr.jrpg.unit.Enemy;
 import kr.jrpg.unit.EnemyType;
@@ -149,5 +150,115 @@ class BattleRulesTest {
         assertEquals(48, h.getHp());
         h.heal(10_000);
         assertEquals(h.getMaxHp(), h.getHp());
+    }
+
+    // ───────────── 자발적 교체 (전투 중 출전 영웅 ↔ 대기 동료) ─────────────
+
+    private static final SwapSkill SWAP = new SwapSkill();
+
+    private static List<Enemy> twoEnemies() {
+        return List.of(new Enemy(EnemyType.SLIME, 1), new Enemy(EnemyType.GOBLIN, 1));
+    }
+
+    @Test
+    void T8_교체는_행동을_소모하고_대기_동료가_출전한다() {
+        Party party = partyOf(HeroClass.WARRIOR, HeroClass.MAGE, HeroClass.CLERIC);
+        Hero warrior = party.getActive(0);
+        Hero mage = party.getActive(1);
+        Hero cleric = party.getBench().get(0);
+        Battle battle = new Battle(party, twoEnemies(), new Random(1));
+
+        List<BattleEvent> events = battle.playRound(List.of(
+                new PlayerCommand(warrior, SWAP, cleric),
+                new PlayerCommand(mage, mage.getGuard(), null)));
+
+        assertSame(cleric, party.getActive(0));
+        assertTrue(party.getBench().contains(warrior));
+        assertTrue(events.stream().anyMatch(e -> e instanceof BattleEvent.Swap s && s.out() == warrior && s.in() == cleric));
+        // 교체한 영웅은 이번 라운드에 공격하지 않는다 (교체가 곧 그 영웅의 행동)
+        assertTrue(events.stream().noneMatch(e -> e instanceof BattleEvent.Damage d && d.source() == warrior));
+        // 들어온 동료도 이번 라운드에는 행동하지 못한다
+        assertTrue(events.stream().noneMatch(e -> e instanceof BattleEvent.Action a && a.actor() == cleric));
+    }
+
+    @Test
+    void T9_교체는_방어보다_먼저_처리된다() {
+        // 기사(속도 6)가 가장 느리고 도적(속도 18)이 방어(우선도 1)를 써도, 교체(우선도 2)가 먼저
+        Party party = partyOf(HeroClass.KNIGHT, HeroClass.ROGUE, HeroClass.MAGE);
+        Hero knight = party.getActive(0);
+        Hero rogue = party.getActive(1);
+        Hero mage = party.getBench().get(0);
+        Battle battle = new Battle(party, twoEnemies(), new Random(2));
+
+        List<BattleEvent> events = battle.playRound(List.of(
+                new PlayerCommand(knight, SWAP, mage),
+                new PlayerCommand(rogue, rogue.getGuard(), null)));
+
+        int swapAt = -1, guardAt = -1;
+        for (int i = 0; i < events.size(); i++) {
+            if (swapAt < 0 && events.get(i) instanceof BattleEvent.Swap) swapAt = i;
+            if (guardAt < 0 && events.get(i) instanceof BattleEvent.Guard) guardAt = i;
+        }
+        assertTrue(swapAt >= 0 && guardAt >= 0);
+        assertTrue(swapAt < guardAt);
+    }
+
+    @Test
+    void T10_교체로_빠진_영웅을_노린_적은_들어온_영웅을_공격한다() {
+        int hitReplacement = 0;
+        for (int seed = 0; seed < 60; seed++) {
+            Party party = partyOf(HeroClass.WARRIOR, HeroClass.KNIGHT, HeroClass.MAGE);
+            Hero warrior = party.getActive(0);
+            Hero knight = party.getActive(1);
+            Hero mage = party.getBench().get(0);
+            List<Enemy> enemies = twoEnemies();
+            Battle battle = new Battle(party, enemies, new Random(seed));
+
+            List<BattleEvent> events = battle.playRound(List.of(
+                    new PlayerCommand(warrior, SWAP, mage),
+                    new PlayerCommand(knight, knight.getBasicAttack(), enemies.get(0))));
+
+            for (BattleEvent e : events) {
+                if (e instanceof BattleEvent.Action a && a.actor() instanceof Enemy) {
+                    assertNotEquals(warrior, a.target());   // 빠진 영웅은 맞지 않는다
+                    if (a.target() == mage) hitReplacement++;
+                }
+                // 단순 교체 때문에 '대상이 쓰러져…' 재지정 메시지가 나오면 안 된다
+                assertTrue(!(e instanceof BattleEvent.Retarget));
+            }
+        }
+        assertTrue(hitReplacement > 0); // 실제로 들어온 영웅에게 공격이 돌려진 경우가 있었다
+    }
+
+    @Test
+    void T11_기절한_대기_동료로는_교체할_수_없다() {
+        Party party = partyOf(HeroClass.WARRIOR, HeroClass.KNIGHT, HeroClass.MAGE);
+        Hero warrior = party.getActive(0);
+        Hero mage = party.getBench().get(0);
+        mage.takeDamage(9999);
+        Battle battle = new Battle(party, twoEnemies(), new Random(4));
+
+        List<BattleEvent> events = battle.playRound(List.of(new PlayerCommand(warrior, SWAP, mage)));
+
+        assertSame(warrior, party.getActive(0));
+        assertTrue(events.stream().anyMatch(e -> e instanceof BattleEvent.Skip s && s.actor() == warrior));
+        assertTrue(events.stream().noneMatch(e -> e instanceof BattleEvent.Swap));
+    }
+
+    @Test
+    void T12_두_영웅이_같은_동료로_동시에_교체할_수_없다() {
+        Party party = partyOf(HeroClass.WARRIOR, HeroClass.KNIGHT, HeroClass.MAGE);
+        Hero warrior = party.getActive(0);
+        Hero knight = party.getActive(1);
+        Hero mage = party.getBench().get(0);
+        Battle battle = new Battle(party, twoEnemies(), new Random(5));
+
+        List<BattleEvent> events = battle.playRound(List.of(
+                new PlayerCommand(warrior, SWAP, mage),
+                new PlayerCommand(knight, SWAP, mage)));
+
+        assertEquals(1L, events.stream().filter(e -> e instanceof BattleEvent.Swap).count());
+        assertEquals(1L, events.stream().filter(e -> e instanceof BattleEvent.Skip).count());
+        assertEquals(1L, party.getActive().stream().filter(h -> h == mage).count());
     }
 }
