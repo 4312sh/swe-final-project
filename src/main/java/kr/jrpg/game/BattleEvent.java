@@ -30,6 +30,7 @@ public sealed interface BattleEvent {
 
     record Damage(Unit source, Unit target, int amount, double multiplier, boolean guarded) implements BattleEvent {
         public String describe() {
+            if (amount == 0) return Josa.eunNeun(target.getName()) + " 공격을 완전히 막았다";
             String s = Josa.eunNeun(target.getName()) + " " + amount + " 피해";
             if (multiplier != 1.0) s += " (" + Element.describe(multiplier) + ")";
             if (guarded) s += " · 방어";

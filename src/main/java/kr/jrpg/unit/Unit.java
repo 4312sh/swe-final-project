@@ -26,7 +26,7 @@ public abstract class Unit implements Comparable<Unit> {
     private final Skill guard = GuardSkill.basic();
     private final List<Skill> skills = new ArrayList<>();
 
-    /** 이번 라운드 받는 데미지 배율. 방어 시 0.5 */
+    /** 이번 라운드 받는 데미지 배율. 평소 1.0, 방어 0.0(완전 방어), 철벽 0.5 */
     private double guardRate = 1.0;
 
     protected Unit(String name, Stats stats, Element defElement) {

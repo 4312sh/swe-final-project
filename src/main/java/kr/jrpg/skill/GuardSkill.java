@@ -23,9 +23,12 @@ public class GuardSkill implements Skill {
         this.description = description;
     }
 
-    /** 공통 '방어' 행동: 자신만, 받는 피해 50% */
+    /** 기본 '방어' 행동의 받는 피해 배율. 0.0 = 이번 라운드 피해를 전혀 받지 않음 (밸런스 조정은 이 값만 바꾸면 된다) */
+    public static final double BASIC_GUARD_RATE = 0.0;
+
+    /** 공통 '방어' 행동: 자신만, 이번 라운드 피해를 받지 않는다 */
     public static GuardSkill basic() {
-        return new GuardSkill("방어", 0, 0.5, false, "이번 라운드 받는 피해 50% 감소");
+        return new GuardSkill("방어", 0, BASIC_GUARD_RATE, false, "이번 라운드 받는 피해를 완전히 막는다");
     }
 
     @Override
