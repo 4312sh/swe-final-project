@@ -8,6 +8,7 @@ import kr.jrpg.item.Item;
 import kr.jrpg.item.ItemCategory;
 import kr.jrpg.item.ItemPool;
 import kr.jrpg.skill.AttackSkill;
+import kr.jrpg.skill.GuardSkill;
 import kr.jrpg.skill.SwapSkill;
 import kr.jrpg.type.Element;
 import kr.jrpg.unit.Enemy;
@@ -130,7 +131,8 @@ class BattleRulesTest {
     }
 
     @Test
-    void 방어하면_피해_절반() {
+    void 부분_방어는_피해를_비율만큼_줄인다() {
+        // 기사의 '철벽'처럼 0.5 배율로 막는 경우 (완전 방어와 별개로 유지)
         Hero warrior = new Hero(HeroClass.WARRIOR, 0);
         Enemy goblin = new Enemy(EnemyType.GOBLIN, 1);
         AttackSkill atk = (AttackSkill) goblin.getBasicAttack();
@@ -138,6 +140,39 @@ class BattleRulesTest {
         warrior.setGuard(0.5);
         int guarded = DamageCalculator.calculate(goblin, warrior, atk, null).amount();
         assertEquals(Math.round(normal / 2.0), guarded, 1);
+    }
+
+    @Test
+    void 방어하면_피해를_전혀_받지_않는다() {
+        Hero warrior = new Hero(HeroClass.WARRIOR, 0);
+        Enemy goblin = new Enemy(EnemyType.GOBLIN, 1);
+        AttackSkill atk = (AttackSkill) goblin.getBasicAttack();
+        warrior.setGuard(GuardSkill.BASIC_GUARD_RATE);
+        assertEquals(0, DamageCalculator.calculate(goblin, warrior, atk, null).amount());
+        // 난수보정이 있어도 마찬가지
+        for (int seed = 0; seed < 20; seed++) {
+            assertEquals(0, DamageCalculator.calculate(goblin, warrior, atk, new Random(seed)).amount());
+        }
+    }
+
+    @Test
+    void 방어한_채_라운드를_보내면_HP가_그대로다() {
+        for (int seed = 0; seed < 30; seed++) {
+            Party party = partyOf(HeroClass.WARRIOR, HeroClass.MAGE);
+            Hero a = party.getActive(0);
+            Hero b = party.getActive(1);
+            int hpA = a.getHp(), hpB = b.getHp();
+            Battle battle = new Battle(party, twoEnemies(), new Random(seed));
+
+            List<BattleEvent> events = battle.playRound(List.of(
+                    new PlayerCommand(a, a.getGuard(), null),
+                    new PlayerCommand(b, b.getGuard(), null)));
+
+            assertEquals(hpA, a.getHp());
+            assertEquals(hpB, b.getHp());
+            // 적은 공격했지만 피해는 전부 0
+            assertTrue(events.stream().noneMatch(e -> e instanceof BattleEvent.Damage d && d.amount() > 0));
+        }
     }
 
     @Test
