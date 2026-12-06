@@ -11,7 +11,9 @@ import kr.jrpg.unit.Unit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -34,6 +36,8 @@ public class Battle {
     private final EnemyAI ai;
     private final List<BattleEvent> events = new ArrayList<>();
     private final List<String> log = new ArrayList<>();
+    /** 이번 라운드에 교체로 빠진 영웅 → 대신 들어온 영웅 (빠진 영웅을 노린 행동을 돌리기 위함) */
+    private final Map<Unit, Unit> replacedBy = new HashMap<>();
     private int round = 1;
 
     public Battle(Party party, List<Enemy> enemies, Random random) {
@@ -49,6 +53,7 @@ public class Battle {
     public List<BattleEvent> playRound(List<PlayerCommand> commands) {
         if (isOver()) throw new IllegalStateException("이미 끝난 전투입니다");
         events.clear();
+        replacedBy.clear();
 
         // 1. 행동 목록 만들기 (플레이어 + 적 AI)
         List<Action> actions = new ArrayList<>();
@@ -92,7 +97,8 @@ public class Battle {
 
         Unit target = resolveTarget(actor, skill, a.target());
         if (target == null) {
-            emit(new BattleEvent.Skip(actor, "대상이 없음"));
+            String reason = skill.getTargetType() == TargetType.BENCH_ALLY ? "교체할 수 있는 동료가 없음" : "대상이 없음";
+            emit(new BattleEvent.Skip(actor, reason));
             return;
         }
 
@@ -106,9 +112,17 @@ public class Battle {
         TargetType type = skill.getTargetType();
         if (type == TargetType.SELF || type == TargetType.ALL_ALLIES) return actor;
 
+        // 교체: 대기석의 살아 있는 영웅만 가능. 아니면 null (행동 실패)
+        if (type == TargetType.BENCH_ALLY) {
+            return (wanted instanceof Hero h && party.getBenchAlive().contains(h)) ? h : null;
+        }
+
         List<Unit> pool = (type == TargetType.ENEMY) ? opponentsOf(actor) : alliesOf(actor);
         if (pool.isEmpty()) return null;
-        if (wanted != null && pool.contains(wanted)) return wanted;
+
+        // 노리던 대상이 교체로 빠졌다면, 대신 들어온 영웅을 노린다 (재지정 메시지 없이)
+        Unit current = followReplacement(wanted, pool);
+        if (current != null && pool.contains(current)) return current;
 
         Unit picked;
         if (type == TargetType.ENEMY) {
@@ -118,6 +132,15 @@ public class Battle {
         }
         if (wanted != null) emit(new BattleEvent.Retarget(actor, picked));
         return picked;
+    }
+
+    /** unit 이 교체로 빠졌다면 대신 들어온 영웅을 따라간다 (pool 안에 있는 영웅을 만날 때까지) */
+    private Unit followReplacement(Unit unit, List<Unit> pool) {
+        Unit u = unit;
+        while (u != null && !pool.contains(u) && replacedBy.containsKey(u)) {
+            u = replacedBy.get(u);
+        }
+        return u;
     }
 
     private void endRound() {
@@ -134,6 +157,16 @@ public class Battle {
 
     public void emit(BattleEvent event) {
         events.add(event);
+    }
+
+    /**
+     * 교체 실행 (SwapSkill 이 호출): out 이 있던 출전 칸에 in 이 들어온다.
+     * 빠진 영웅을 노린 행동을 돌리기 위해 기록해 두고, Swap 이벤트를 남긴다.
+     */
+    public void swapHeroes(Hero out, Hero in) {
+        party.swapIn(party.slotOf(out), in);
+        replacedBy.put(out, in);
+        emit(new BattleEvent.Swap(out, in));
     }
 
     public Random getRandom() {

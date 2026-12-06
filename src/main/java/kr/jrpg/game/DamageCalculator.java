@@ -13,6 +13,8 @@ import java.util.Random;
  *   방어스탯 = 물리 ? 대상.def  : 대상.mdef   (관통 스킬은 일부 무시)
  *   기본데미지 = 위력 × 공격스탯 / max(1, 방어스탯)
  *   최종데미지 = max(1, round(기본데미지 × 상성배율 × 방어보정 × 난수보정))
+ *
+ *   방어보정: 평소 1.0, 방어 중이면 그 비율(철벽 0.5 등). 0.0 이면 완전 방어라서 최종데미지도 0 (최소 1 보정 없음)
  */
 public final class DamageCalculator {
     private DamageCalculator() {}
@@ -31,7 +33,11 @@ public final class DamageCalculator {
         double multiplier = skill.getElement().against(target.getDefElement());
         double variance = (random == null) ? 1.0 : 0.9 + random.nextDouble() * 0.2;
 
-        int amount = (int) Math.max(1, Math.round(base * multiplier * target.getGuardRate() * variance));
+        double guardRate = target.getGuardRate();
+        // 완전 방어(0.0)는 최소 1 보정에서 제외한다. 그 외에는 항상 최소 1의 피해
+        int amount = guardRate <= 0.0
+                ? 0
+                : (int) Math.max(1, Math.round(base * multiplier * guardRate * variance));
         return new Result(amount, multiplier);
     }
 }

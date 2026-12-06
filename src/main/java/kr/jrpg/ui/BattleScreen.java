@@ -15,6 +15,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.effect.BlurType;
 import javafx.scene.effect.ColorAdjust;
 import javafx.scene.effect.DropShadow;
@@ -39,6 +40,7 @@ import kr.jrpg.game.PlayerCommand;
 import kr.jrpg.skill.AttackSkill;
 import kr.jrpg.skill.HealSkill;
 import kr.jrpg.skill.Skill;
+import kr.jrpg.skill.SwapSkill;
 import kr.jrpg.type.DamageType;
 import kr.jrpg.type.Element;
 import kr.jrpg.type.TargetType;
@@ -109,10 +111,17 @@ public class BattleScreen extends Screen {
     private int targetIndex;
     private Node targetMarks;
     private Node choosingTag;
-    private boolean fast;
+    /** 연출 속도 기본 배율. 1.0 이 원래 속도. 더 빠르게/느리게 하려면 이 값만 바꾼다 */
+    private static final double BASE_RATE = 1.3;
+    /** 2배속 토글 상태. static 이라 스테이지가 바뀌어도(화면을 새로 만들어도) 유지된다 */
+    private static boolean fast;
+    private final Label speedChip = Ui.outlineChip("", Ui.LAVENDER);
+    private final String speedChipOff = Ui.outlineChip("", Ui.LAVENDER).getStyle();
+    private final String speedChipOn = Ui.outlineChip("", Ui.PINK).getStyle();
     private Animation playing;
     private StackPane logWin;
     private List<Integer> swapSlots = new ArrayList<>();
+    private static final SwapSkill SWAP = new SwapSkill();   // 전투 메뉴의 '교체' 에 쓰는 스킬
 
     public BattleScreen(App app) {
         super(app);
@@ -154,13 +163,33 @@ public class BattleScreen extends Screen {
         log.setFont(Ui.silk(12));
         log.setStyle(log.getStyle() + "-fx-cursor: hand;");
         log.setOnMouseClicked(e -> toggleLog());
+        speedChip.setOnMouseClicked(e -> toggleSpeed());
+        Tooltip.install(speedChip, new Tooltip("전투 연출 속도 1배속 / 2배속 (F 키)"));
+        refreshSpeedChip();
         orderBox.setAlignment(Pos.CENTER_LEFT);
-        HBox bar = new HBox(16, stageLabel, div, message, grow, orderBox, log);
+        HBox bar = new HBox(16, stageLabel, div, message, grow, orderBox, speedChip, log);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(0, 20, 0, 22));
         top.getChildren().add(bar);
         hud.getChildren().add(Ui.at(top, 16, 16));
         updateStageLabel();
+    }
+
+    /** 현재 연출 배율 (기본 배율 × 2배속이면 2) */
+    private static double rate() {
+        return fast ? BASE_RATE * 2 : BASE_RATE;
+    }
+
+    private void toggleSpeed() {
+        fast = !fast;
+        refreshSpeedChip();
+        if (playing != null) playing.setRate(rate());   // 진행 중인 연출에도 바로 적용
+    }
+
+    private void refreshSpeedChip() {
+        speedChip.setText(fast ? "속도 ×2" : "속도 ×1");
+        speedChip.setStyle((fast ? speedChipOn : speedChipOff) + "-fx-cursor: hand;");
+        speedChip.setTextFill(fast ? Ui.PINK : Ui.TEXT);
     }
 
     private void updateStageLabel() {
@@ -421,7 +450,7 @@ public class BattleScreen extends Screen {
         commandMenu.addItem("공격", null, true)
                 .addItem("스킬", null, true)
                 .addItem("방어", null, true)
-                .addItem("교체 (가안)", null, false);
+                .addItem("교체", null, !swapCandidates().isEmpty());
         commandMenu.setOnActivate(this::onCommand);
         VBox box = new VBox(6, Ui.label(h.getName() + "의 행동 " + (heroIndex + 1) + "/" + choosing.size(), Ui.body(12), Ui.LAVENDER), commandMenu);
         box.setPadding(new Insets(16, 14, 12, 14));
@@ -457,9 +486,41 @@ public class BattleScreen extends Screen {
             case 2:
                 decide(new PlayerCommand(h, h.getGuard(), null));
                 break;
+            case 3:
+                openSwapOverlay(h);
+                break;
             default:
                 break;
         }
+    }
+
+    /** 이번 라운드에 교체해서 들어올 수 있는 동료: 대기 중인 생존자 중, 다른 영웅이 이미 교체로 고르지 않은 동료 */
+    private List<Hero> swapCandidates() {
+        List<Hero> list = new ArrayList<>(party.getBenchAlive());
+        for (PlayerCommand c : decided.values()) {
+            if (c.skill() instanceof SwapSkill) list.remove(c.target());
+        }
+        return list;
+    }
+
+    /** 전투 메뉴 '교체': 대기 동료를 고르면 그 영웅의 행동이 교체로 결정된다 (Esc 로 취소) */
+    private void openSwapOverlay(Hero h) {
+        List<Hero> candidates = swapCandidates();
+        if (candidates.isEmpty()) return;
+        List<Hero> blocked = new ArrayList<>(party.getBenchAlive());
+        blocked.removeAll(candidates);
+
+        phase = Phase.SWAP;
+        SwapOverlay swap = new SwapOverlay(party, party.slotOf(h), battle.getEnemiesAlive(), chosen -> {
+            overlay.getChildren().clear();
+            decide(new PlayerCommand(h, SWAP, chosen));
+        }, true, blocked);
+        swap.setOnCancel(() -> {
+            overlay.getChildren().clear();
+            startChoosing();   // 명령 메뉴로 돌아가기
+        });
+        overlay.getChildren().setAll(swap);
+        message.setText(Josa.eunNeun(h.getName()) + " 누구와 교체할까요?");
     }
 
     private void openSkillMenu() {
@@ -620,7 +681,6 @@ public class BattleScreen extends Screen {
 
     private void executeRound() {
         phase = Phase.BUSY;
-        fast = false;
         if (choosingTag != null) fx.getChildren().remove(choosingTag);
         commandWin.getChildren().setAll(centered(Ui.label("행동 중…", Ui.title(22), Ui.LAVENDER)));
         refreshStatusLabels();
@@ -669,7 +729,7 @@ public class BattleScreen extends Screen {
 
     private void play(Animation a) {
         playing = a;
-        a.setRate(fast ? 2.5 : 1.0);
+        a.setRate(rate());
         a.play();
     }
 
@@ -710,6 +770,24 @@ public class BattleScreen extends Screen {
             if (a.actor() instanceof Hero) updateStatus((Hero) a.actor(), true);
         }));
         if (skill.getMpCost() > 0 && a.actor() instanceof Hero) seq.getChildren().add(skillBanner(skill.getName()));
+
+        // 교체: 공격 연출 대신, 자리를 바꾼 뒤 배치와 상태 창을 새로 그린다.
+        // (이후 이벤트의 적 공격이 들어온 영웅의 '출전 자리'를 향하도록 이 시점에 바로 갱신)
+        // HP/MP 표시값(shown)은 건드리지 않아서, 이번 라운드의 피해 연출은 그대로 이어진다.
+        if (skill instanceof SwapSkill) {
+            seq.getChildren().add(pause(350));
+            for (BattleEvent e : effects) {
+                if (e instanceof BattleEvent.Swap) {
+                    seq.getChildren().addAll(run(() -> {
+                        message.setText(e.describe());
+                        layoutUnits();
+                        buildStatus();
+                        refreshStatusLabels();
+                    }), pause(550));
+                }
+            }
+            return seq;
+        }
 
         boolean attack = skill instanceof AttackSkill && target != null && target != actor;
         boolean ranged = attack && (a.actor() instanceof Hero
@@ -779,6 +857,11 @@ public class BattleScreen extends Screen {
             if (d.target() instanceof Hero) updateStatus((Hero) d.target(), true);
         }));
         if (v == null) return par;
+        if (d.amount() == 0) {
+            // 완전 방어: 피해 숫자 대신 '완전 방어!' (흔들림·깜빡임 없음)
+            par.getChildren().add(popup(v, "완전 방어!", Ui.MP, null, null));
+            return new SequentialTransition(par, pause(260));
+        }
         if (d.multiplier() >= 1.5) par.getChildren().add(flash(0.55));
         par.getChildren().add(shake(v.body));
         par.getChildren().add(blink(v.idle));
@@ -1090,6 +1173,10 @@ public class BattleScreen extends Screen {
             ((SwapOverlay) overlay.getChildren().get(0)).onKey(e);
             return;
         }
+        if (k == KeyCode.F) {   // 2배속 토글 (상단 '속도' 버튼과 같음)
+            toggleSpeed();
+            return;
+        }
         switch (phase) {
             case COMMAND:
                 if (k == KeyCode.UP) commandMenu.move(-1);
@@ -1114,12 +1201,6 @@ public class BattleScreen extends Screen {
                     confirmTarget();
                 } else if (k == KeyCode.ESCAPE) {
                     back();
-                }
-                break;
-            case BUSY:
-                if (k == KeyCode.ENTER || k == KeyCode.SPACE) {
-                    fast = true;   // 남은 연출 빨리 감기
-                    if (playing != null) playing.setRate(2.5);
                 }
                 break;
             default:

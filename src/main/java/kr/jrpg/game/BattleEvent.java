@@ -30,6 +30,7 @@ public sealed interface BattleEvent {
 
     record Damage(Unit source, Unit target, int amount, double multiplier, boolean guarded) implements BattleEvent {
         public String describe() {
+            if (amount == 0) return Josa.eunNeun(target.getName()) + " 공격을 완전히 막았다";
             String s = Josa.eunNeun(target.getName()) + " " + amount + " 피해";
             if (multiplier != 1.0) s += " (" + Element.describe(multiplier) + ")";
             if (guarded) s += " · 방어";
@@ -52,6 +53,13 @@ public sealed interface BattleEvent {
     record Faint(Unit unit) implements BattleEvent {
         public String describe() {
             return Josa.iGa(unit.getName()) + " 쓰러졌다!";
+        }
+    }
+
+    /** 교체: 출전 중이던 out 이 빠지고 대기하던 in 이 그 자리에 들어옴 */
+    record Swap(Unit out, Unit in) implements BattleEvent {
+        public String describe() {
+            return Josa.iGa(in.getName()) + " " + out.getName() + " 대신 출전했다";
         }
     }
 
