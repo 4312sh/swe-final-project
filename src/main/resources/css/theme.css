@@ -1,0 +1,143 @@
+/*
+ * 바톤 원정대 — 디자인 시안 v2 (소프트 블루 도트) 테마
+ * 창: 남색 바탕 + 라벤더 4px 테두리 + 안쪽 보라 띠 + 오른쪽 아래 6px 하드 그림자
+ */
+
+.root {
+    -fx-font-family: "Galmuri11";
+    -fx-font-size: 12px;
+    -fx-background-color: #0D0B26;
+}
+
+/* ── 창 (window) ── 레이어: 그림자 / 테두리 / 안쪽 띠 / 바탕 */
+.win {
+    -fx-background-color: #14123A, #C9CCFF, #5A5FC8, rgba(43, 43, 110, 0.95);
+    -fx-background-insets: 6 -6 -6 6, 0, 4, 7;
+    -fx-background-radius: 8, 8, 5, 3;
+}
+
+.win-pink {
+    -fx-background-color: #14123A, #FF9ED2, #D96AA8, rgba(43, 43, 110, 0.97);
+    -fx-background-insets: 6 -6 -6 6, 0, 4, 7;
+    -fx-background-radius: 8, 8, 5, 3;
+}
+
+/* 창 안의 어두운 칸 */
+.panel {
+    -fx-background-color: #1B1946;
+    -fx-background-radius: 3;
+}
+
+.panel-dashed {
+    -fx-background-color: rgba(27, 25, 70, 0.6);
+    -fx-border-color: #8A8FE0;
+    -fx-border-style: segments(6, 4);
+    -fx-border-width: 2;
+    -fx-border-radius: 3;
+}
+
+/* ── 메뉴 줄 ── */
+.menu-row {
+    -fx-background-radius: 2;
+    -fx-cursor: hand;
+}
+
+.menu-row:hover {
+    -fx-background-color: rgba(108, 99, 217, 0.35);
+}
+
+.menu-row.selected {
+    -fx-background-color: #6C63D9;
+}
+
+.menu-row.disabled {
+    -fx-opacity: 0.45;
+    -fx-cursor: default;
+}
+
+/* ── 버튼 ── */
+.btn {
+    -fx-cursor: hand;
+    -fx-padding: 0;
+}
+
+.btn-primary {
+    -fx-background-color: #14123A, #C45A97, #FF9ED2, #FFC2E3;
+    -fx-background-insets: 5 -5 -5 5, 0, 0 0 4 0, 3 3 7 3;
+    -fx-background-radius: 6, 6, 6, 3;
+}
+
+.btn-primary:hover {
+    -fx-background-color: #14123A, #C45A97, #FFB3DD, #FFD3EB;
+}
+
+.btn-primary:pressed {
+    -fx-background-insets: 2 -2 -2 2, 0, 0 0 1 0, 3 3 4 3;
+}
+
+.btn-primary:disabled {
+    -fx-opacity: 0.4;
+}
+
+.btn-secondary {
+    -fx-background-color: #14123A, #C9CCFF, #2B2B6E;
+    -fx-background-insets: 5 -5 -5 5, 0, 3;
+    -fx-background-radius: 6, 6, 3;
+}
+
+.btn-secondary:hover {
+    -fx-background-color: #14123A, #FFFFFF, #3A3A8C;
+}
+
+/* ── 카드 (캐릭터 선택 / 보상) ── */
+.card {
+    -fx-background-color: #14123A, #C9CCFF, #5A5FC8, #2B2B6E;
+    -fx-background-insets: 6 -6 -6 6, 0, 4, 7;
+    -fx-background-radius: 8, 8, 5, 3;
+    -fx-cursor: hand;
+}
+
+.card:hover, .card.focus {
+    -fx-background-color: #14123A, #FFFFFF, #6C63D9, #2F2F78;
+}
+
+.card.picked {
+    -fx-background-color: #14123A, #FF9ED2, #D96AA8, #2B2B6E;
+}
+
+.card.dim {
+    -fx-opacity: 0.55;
+}
+
+/* 작은 태그 */
+.tag {
+    -fx-background-radius: 2;
+    -fx-padding: 2 7 2 7;
+}
+
+/* 스킨 버튼 */
+.skin-chip {
+    -fx-background-color: #2B2B6E;
+    -fx-border-color: #C9CCFF;
+    -fx-border-width: 2;
+    -fx-padding: 3 8 3 8;
+    -fx-cursor: hand;
+}
+
+.skin-chip.on {
+    -fx-background-color: #FF9ED2;
+    -fx-border-color: #FFC2E3;
+}
+
+/* 로그 스크롤 */
+.scroll-pane, .scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar {
+    -fx-background-color: #1B1946;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: #6C63D9;
+}
