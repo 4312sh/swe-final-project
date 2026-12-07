@@ -163,7 +163,7 @@ public final class Ui {
         }
     }
 
-    /** 적은 왼쪽에 서서 오른쪽(영웅)을 보도록 반전 */
+    /** 적 원본 스프라이트(고블린·슬라임)는 오른쪽을 보고 있어서, 오른쪽 진영에서는 반전해 왼쪽(영웅)을 보게 한다 */
     public static ImageView enemySprite(Enemy enemy, double scale) {
         ImageView v = sprite(enemySpriteKey(enemy.getType()), scale, true);
         ColorAdjust tint = enemyTint(enemy.getType());

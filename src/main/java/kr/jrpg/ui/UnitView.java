@@ -47,8 +47,9 @@ public class UnitView {
 
         if (unit instanceof Hero) {
             Hero h = (Hero) unit;
-            idle = Ui.sprite(h.getSpriteKey(), scale, false);
-            act = Ui.sprite(h.getSpriteKey() + "_act", scale, false);
+            // 원본 스프라이트는 왼쪽을 보고 있어서, 왼쪽 진영의 영웅은 반전해 오른쪽(적)을 보게 한다
+            idle = Ui.sprite(h.getSpriteKey(), scale, true);
+            act = Ui.sprite(h.getSpriteKey() + "_act", scale, true);
             act.setVisible(false);
         } else {
             idle = Ui.enemySprite((Enemy) unit, scale);
