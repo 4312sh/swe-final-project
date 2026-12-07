@@ -66,10 +66,10 @@ public class BattleScreen extends Screen {
 
     private enum Phase { INTRO, COMMAND, SKILL, TARGET, BUSY, SWAP, OVER }
 
-    // 피그마 V2-D8 좌표
-    private static final double[][] HERO_POS = {{878, 266}, {968, 382}};
-    private static final double[][] ENEMY_POS = {{458, 280}, {612, 348}};
-    private static final double[][] BENCH_POS = {{1100, 262}, {1186, 372}, {1084, 462}, {1214, 470}};
+    // 아군은 왼쪽(오른쪽을 바라봄), 적은 오른쪽(왼쪽을 바라봄). 피그마 V2-D8 좌표를 좌우 반전한 값
+    private static final double[][] HERO_POS = {{402, 266}, {312, 382}};
+    private static final double[][] ENEMY_POS = {{822, 280}, {668, 348}};
+    private static final double[][] BENCH_POS = {{180, 262}, {94, 372}, {196, 462}, {66, 470}};
 
     private final Game game;
     private final Battle battle;
@@ -136,7 +136,7 @@ public class BattleScreen extends Screen {
         buildTopBar();
         hud.getChildren().add(Ui.at(commandWin, 16, 492));
         hud.getChildren().add(Ui.at(statusWin, 268, 492));
-        hud.getChildren().add(Ui.at(skillWin, 34, 296));
+        hud.getChildren().add(Ui.at(skillWin, 950, 296));
         skillWin.setVisible(false);
 
         syncShown();
@@ -167,6 +167,9 @@ public class BattleScreen extends Screen {
         Tooltip.install(speedChip, new Tooltip("전투 연출 속도 1배속 / 2배속 (F 키)"));
         refreshSpeedChip();
         orderBox.setAlignment(Pos.CENTER_LEFT);
+        // 공간이 모자라면 메시지만 줄어들고(…), 스테이지·순서·속도·LOG 는 항상 다 보이게
+        for (Region r : new Region[]{stageLabel, orderBox, speedChip, log}) r.setMinWidth(Region.USE_PREF_SIZE);
+        message.setMinWidth(0);
         HBox bar = new HBox(16, stageLabel, div, message, grow, orderBox, speedChip, log);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(0, 20, 0, 22));
@@ -221,7 +224,7 @@ public class BattleScreen extends Screen {
             field.getChildren().add(v.root);
             Pane plate = v.buildPlate();
             plate.setPrefWidth(166);
-            field.getChildren().add(Ui.at(plate, v.cx - 83 + (i == 0 ? -40 : 30), Math.max(84, v.top() - 58)));
+            field.getChildren().add(Ui.at(plate, v.cx - 83 + (i == 0 ? 40 : -30), Math.max(84, v.top() - 58)));
             v.plateHp.set(shown.get(e)[0], e.getMaxHp(), false);
             views.put(e, v);
         }
@@ -231,7 +234,7 @@ public class BattleScreen extends Screen {
         if (!bench.isEmpty()) {
             Label tag = Ui.outlineChip("BENCH · 교대 대기", Ui.LAVENDER);
             tag.setFont(Ui.silk(11));
-            field.getChildren().add(Ui.at(tag, 1040, 96));
+            field.getChildren().add(Ui.at(tag, 40, 96));
         }
         for (int i = 0; i < bench.size() && i < BENCH_POS.length; i++) {
             Hero h = bench.get(i);
@@ -317,19 +320,19 @@ public class BattleScreen extends Screen {
         Label name = Ui.shadowed(h.getName(), Ui.title(20), active ? Ui.TEXT : Ui.MUTED, 2);
         name.setMinWidth(78);
         Label chip = Ui.elementChip(h.getDefElement());
-        Gauge hp = new Gauge(216, 14, Ui.HP);
-        Gauge mp = new Gauge(188, 14, Ui.MP);
-        Label hpNum = Ui.label("", Ui.pixel(10), Ui.TEXT);
-        hpNum.setMinWidth(92);
+        Gauge hp = new Gauge(186, 16, Ui.HP);
+        Gauge mp = new Gauge(150, 16, Ui.MP);
+        Label hpNum = Ui.label("", Ui.pixel(14), Ui.TEXT);
+        hpNum.setMinWidth(112);
         hpNum.setAlignment(Pos.CENTER_RIGHT);
-        Label mpNum = Ui.label("", Ui.pixel(10), Ui.TEXT);
-        mpNum.setMinWidth(76);
+        Label mpNum = Ui.label("", Ui.pixel(14), Ui.TEXT);
+        mpNum.setMinWidth(98);
         mpNum.setAlignment(Pos.CENTER_RIGHT);
         Label status = Ui.label("", Ui.bodyBold(12), Ui.TEXT);
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
-        Label hpLabel = Ui.label("HP", Ui.silk(12), Ui.PINK);
-        Label mpLabel = Ui.label("MP", Ui.silk(12), Ui.MP);
+        Label hpLabel = Ui.label("HP", Ui.silk(16), Ui.PINK);
+        Label mpLabel = Ui.label("MP", Ui.silk(16), Ui.MP);
         HBox row = new HBox(10, cursor, name, chip, hpLabel, hp, hpNum, Ui.spacer(10, 1), mpLabel, mp, mpNum, grow, status);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPrefHeight(rowH);
@@ -467,7 +470,7 @@ public class BattleScreen extends Screen {
         if (v == null) return;
         Label tag = Ui.tag("행동 선택 중", Ui.PINK, Ui.DARK, Ui.bodyBold(12));
         tag.setEffect(Ui.hardShadow(3));
-        tag.relocate(v.cx - v.width() / 2 - 110, v.top() + v.height() * 0.4);
+        tag.relocate(v.cx + v.width() / 2 + 8, v.top() + v.height() * 0.4);
         choosingTag = tag;
         fx.getChildren().add(tag);
     }
@@ -569,7 +572,7 @@ public class BattleScreen extends Screen {
                 if (multiplierOn(targets.get(i)) > multiplierOn(targets.get(targetIndex))) targetIndex = i;
             }
         }
-        message.setText(pendingSkill.getName() + " · 대상을 고르세요 (← → Enter, Esc 뒤로)");
+        message.setText(pendingSkill.getName() + " · 대상을 고르세요");
         showTargetMarks();
         refreshStatusLabels();
     }
@@ -801,7 +804,7 @@ public class BattleScreen extends Screen {
         }
 
         if (attack && !ranged) {
-            double dir = a.actor().isHero() ? 1 : -1;  // 영웅은 왼쪽으로, 적은 오른쪽으로 뛰어든다
+            double dir = a.actor().isHero() ? -1 : 1;  // 영웅은 적의 왼쪽 앞에, 적은 영웅의 오른쪽 앞에 착지
             double landX = target.cx + dir * (target.width() * 0.5 + actor.width() * 0.25);
             double dx = landX - actor.cx;
             double dy = target.bottom - actor.bottom;
@@ -1011,7 +1014,7 @@ public class BattleScreen extends Screen {
         Color c = element == null ? Ui.TEXT : Ui.elementColor(element);
         Circle orb = new Circle(9, c);
         orb.setEffect(new DropShadow(BlurType.GAUSSIAN, c, 18, 0.5, 0, 0));
-        double sx = from.cx + (from.unit.isHero() ? -from.width() * 0.45 : from.width() * 0.45);
+        double sx = from.cx + (from.unit.isHero() ? from.width() * 0.45 : -from.width() * 0.45);
         double sy = from.bottom - from.height() * 0.55;
         double ex = to.cx;
         double ey = to.bottom - to.height() * 0.5;

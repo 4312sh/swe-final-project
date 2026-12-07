@@ -33,8 +33,12 @@ public class RewardScreen extends Screen {
     private final List<StackPane> cards = new ArrayList<>();
     private final HBox targetRow = new HBox(10);
     private final Button next = Ui.primaryButton("다음 스테이지  ▶", 230, 54);
+    private final Label hint = Ui.label("", Ui.body(12), Ui.LAVENDER);
+    private StackPane bottomWin;
     private int selected = -1;
     private Hero target;
+    /** true = 카드를 고른 뒤 방향키로 대상 영웅을 고르는 중 */
+    private boolean choosingTarget;
 
     public RewardScreen(App app, Map<Hero, int[]> healed) {
         super(app);
@@ -84,6 +88,7 @@ public class RewardScreen extends Screen {
 
         // 하단: 대상 선택 + 다음
         StackPane bottom = Ui.window(1152, 84);
+        bottomWin = bottom;
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
         targetRow.setAlignment(Pos.CENTER_LEFT);
@@ -93,7 +98,11 @@ public class RewardScreen extends Screen {
         bar.setPadding(new Insets(0, 18, 0, 24));
         bottom.getChildren().add(bar);
         getChildren().add(Ui.at(bottom, 64, 610));
-        next.setOnAction(e -> claim());
+        next.setOnAction(e -> confirm());
+
+        hint.setPrefWidth(W);
+        hint.setAlignment(Pos.CENTER);
+        getChildren().add(Ui.at(hint, 0, 588));
 
         if (!items.isEmpty()) select(0);
         else refreshTargets();
@@ -163,6 +172,7 @@ public class RewardScreen extends Screen {
 
     private void select(int index) {
         selected = index;
+        choosingTarget = false;
         for (int i = 0; i < cards.size(); i++) {
             StackPane c = cards.get(i);
             c.getStyleClass().remove("picked");
@@ -196,6 +206,9 @@ public class RewardScreen extends Screen {
             targetRow.getChildren().add(Ui.label(item == null ? "받을 수 있는 보상이 없어요" : "대상 선택이 필요 없는 보상입니다",
                     Ui.body(13), Ui.LAVENDER));
             next.setDisable(false);
+            bottomWin.getStyleClass().setAll("win");
+            setButton("다음 스테이지  ▶");
+            hint.setText("← → 보상 고르기  ·  Enter 받고 다음 스테이지");
             return;
         }
         targetRow.getChildren().add(Ui.shadowed(item.getCategory() == ItemCategory.REVIVE ? "부활 대상" : "강화 대상", Ui.title(20), Ui.TEXT, 2));
@@ -211,17 +224,28 @@ public class RewardScreen extends Screen {
             chip.setAlignment(Pos.CENTER_LEFT);
             chip.setPadding(new Insets(6, 10, 6, 10));
             chip.setMaxHeight(Region.USE_PREF_SIZE);
-            boolean on = h == target;
+            boolean on = choosingTarget && h == target;
+            if (on) chip.getChildren().add(0, Ui.label(">", Ui.silk(14), Ui.PINK));
             chip.setStyle("-fx-background-color: " + (on ? "#6C63D9" : "#2B2B6E") + "; -fx-border-color: "
                     + (on ? "#FF9ED2" : "#C9CCFF") + "; -fx-border-width: 2;" + (ok ? " -fx-cursor: hand;" : ""));
             if (!ok) chip.setOpacity(0.45);
             else chip.setOnMouseClicked(e -> {
                 target = h;
+                choosingTarget = true;
                 refreshTargets();
             });
+            if (!choosingTarget) chip.setOpacity(ok ? 0.75 : 0.35);
             targetRow.getChildren().add(chip);
         }
         next.setDisable(target == null);
+        bottomWin.getStyleClass().setAll(choosingTarget ? "win-pink" : "win");   // 대상 고르는 중이면 하단 창 강조
+        if (choosingTarget) {
+            setButton("적용하고 다음  ▶");
+            hint.setText("← → 대상 고르기  ·  Enter 적용  ·  Esc 보상 다시 고르기");
+        } else {
+            setButton("대상 고르기  ▶");
+            hint.setText("← → 보상 고르기  ·  Enter 이 보상으로 결정 (다음에 대상 선택)");
+        }
     }
 
     private void cycleTarget(int delta) {
@@ -237,6 +261,21 @@ public class RewardScreen extends Screen {
         refreshTargets();
     }
 
+    private void setButton(String text) {
+        next.setGraphic(Ui.label(text, Ui.title(22), Ui.DARK));
+    }
+
+    /** Enter / 버튼: 대상이 필요한 보상이면 먼저 대상 고르기 단계로, 아니면 바로 받기 */
+    private void confirm() {
+        Item item = selected >= 0 ? items.get(selected) : null;
+        if (item != null && item.needsTarget() && !choosingTarget) {
+            choosingTarget = true;
+            refreshTargets();
+            return;
+        }
+        claim();
+    }
+
     private void claim() {
         Item item = selected >= 0 ? items.get(selected) : null;
         if (item != null && item.needsTarget() && target == null) return;
@@ -247,10 +286,20 @@ public class RewardScreen extends Screen {
     @Override
     public void onKey(KeyEvent e) {
         KeyCode k = e.getCode();
+        if (choosingTarget) {
+            // 대상 고르기 단계: 방향키 = 대상 이동, Enter = 적용, Esc = 카드 고르기로
+            if (k == KeyCode.LEFT || k == KeyCode.UP) cycleTarget(-1);
+            else if (k == KeyCode.RIGHT || k == KeyCode.DOWN || k == KeyCode.TAB) cycleTarget(1);
+            else if ((k == KeyCode.ENTER || k == KeyCode.SPACE) && !next.isDisabled()) claim();
+            else if (k == KeyCode.ESCAPE || k == KeyCode.BACK_SPACE) {
+                choosingTarget = false;
+                refreshTargets();
+            }
+            return;
+        }
+        // 카드 고르기 단계
         if (k == KeyCode.LEFT && !items.isEmpty()) select((selected + items.size() - 1) % items.size());
         else if (k == KeyCode.RIGHT && !items.isEmpty()) select((selected + 1) % items.size());
-        else if (k == KeyCode.UP) cycleTarget(-1);
-        else if (k == KeyCode.DOWN || k == KeyCode.TAB) cycleTarget(1);
-        else if ((k == KeyCode.ENTER || k == KeyCode.SPACE) && !next.isDisabled()) claim();
+        else if ((k == KeyCode.ENTER || k == KeyCode.SPACE) && !next.isDisabled()) confirm();
     }
 }

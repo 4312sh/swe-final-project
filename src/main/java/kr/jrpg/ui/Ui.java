@@ -163,9 +163,9 @@ public final class Ui {
         }
     }
 
-    /** 적은 왼쪽에 서서 오른쪽(영웅)을 보도록 반전 */
+    /** 적은 오른쪽에 서서 왼쪽(영웅)을 본다 (원본 방향 그대로) */
     public static ImageView enemySprite(Enemy enemy, double scale) {
-        ImageView v = sprite(enemySpriteKey(enemy.getType()), scale, true);
+        ImageView v = sprite(enemySpriteKey(enemy.getType()), scale, false);
         ColorAdjust tint = enemyTint(enemy.getType());
         if (tint != null) v.setEffect(tint);
         return v;
